@@ -185,13 +185,28 @@ struct PanelBackground: ViewModifier {
             .background {
                 if reduceTransparency {
                     shape.fill(Color(nsColor: .windowBackgroundColor))
-                } else if #available(macOS 26, *) {
-                    Color.clear.glassEffect(.regular, in: shape)
                 } else {
-                    shape.fill(.regularMaterial)
+                    glass(shape)
                 }
             }
             .overlay(shape.strokeBorder(Theme.stroke(contrast), lineWidth: Theme.Size.hairline))
+    }
+
+    /// Liquid Glass needs the macOS 26 SDK (Swift 6.2) to build, and macOS 26
+    /// to run; anything older gets the material.
+    /// Liquid Glass necesita el SDK de macOS 26 (Swift 6.2) para compilar, y
+    /// macOS 26 para funcionar; lo anterior se queda con el material.
+    @ViewBuilder
+    private func glass(_ shape: RoundedRectangle) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.fill(.regularMaterial)
+        }
+        #else
+        shape.fill(.regularMaterial)
+        #endif
     }
 }
 
