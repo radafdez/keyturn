@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- A refreshed look for the menu and Settings, in the brand colours: accounts
+  as cards with avatars, the account in use in green, Settings panes with
+  coloured icons, code blocks that scroll instead of cutting long commands,
+  Activity as a timeline grouped by day, and Statistics drawn with Swift
+  Charts. Reduce Motion, Reduce Transparency and Increase Contrast are
+  respected. Nothing else changes.
+
 ## [1.5.1] - 2026-11-22
 
 ### Fixed

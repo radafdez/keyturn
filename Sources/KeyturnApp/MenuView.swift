@@ -13,35 +13,48 @@ struct MenuView: View {
     @ViewState private var expanded: UUID?
     @ViewState private var panel = Panel.none
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var busy: Bool { model.activity != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-            if let problem = model.problem {
-                Banner(text: problem, tint: .red) { model.problem = nil }
-            }
-            if let lost = model.lostLogin {
-                Banner(
-                    text: tr("The new login of “\(lost.name)” was replaced before it was captured. Log in with it again (“supabase login”) and press Capture.",
-                             "La sesión nueva de «\(lost.name)» se sustituyó antes de capturarla. Vuelve a iniciarla («supabase login») y pulsa Capturar."),
-                    tint: .red
-                ) { model.forgetLostLogin() }
-            }
-            sessionNotice
-            if let version = updater.waiting {
-                Button { updater.checkForUpdates() } label: {
-                    Label(tr("Version \(version) is ready to install", "La versión \(version) está lista para instalar"),
-                          systemImage: "arrow.down.circle.fill")
-                        .font(.callout)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: Theme.Spacing.s) {
+                if let problem = model.problem {
+                    Banner(text: problem, tint: .red, icon: Banner.warning) { model.problem = nil }
                 }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Color.accentColor)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 8)
+                if let lost = model.lostLogin {
+                    Banner(
+                        text: tr("The new login of “\(lost.name)” was replaced before it was captured. Log in with it again (“supabase login”) and press Capture.",
+                                 "La sesión nueva de «\(lost.name)» se sustituyó antes de capturarla. Vuelve a iniciarla («supabase login») y pulsa Capturar."),
+                        tint: .red,
+                        icon: Banner.warning
+                    ) { model.forgetLostLogin() }
+                }
+                sessionNotice
+                if let version = updater.waiting {
+                    Button { updater.checkForUpdates() } label: {
+                        Label(tr("Version \(version) is ready to install", "La versión \(version) está lista para instalar"),
+                              systemImage: "arrow.down.circle.fill")
+                            .font(.callout.weight(.medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Theme.Spacing.m)
+                            .padding(.vertical, Theme.Spacing.s)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.brandInk)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.Radius.banner, style: .continuous)
+                            .fill(Theme.brand.opacity(0.12))
+                    )
+                    .hoverHighlight(radius: Theme.Radius.banner)
+                }
             }
-            Divider()
+            .padding(.horizontal, Theme.Spacing.m)
+            .padding(.bottom, Theme.Spacing.s)
+            sectionDivider
 
             if model.accounts.isEmpty {
                 Text(tr("No accounts yet. Capture the login the CLI has now, or add one with its token.",
@@ -49,9 +62,9 @@ struct MenuView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(12)
+                    .padding(Theme.Spacing.l)
             } else {
-                VStack(spacing: 0) {
+                VStack(spacing: Theme.Spacing.xxs) {
                     ForEach(model.accounts) { account in
                         AccountRow(
                             model: model,
@@ -63,58 +76,97 @@ struct MenuView: View {
                         )
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, Theme.Spacing.s)
+                .padding(.vertical, Theme.Spacing.s)
             }
 
-            Divider()
+            sectionDivider
             switch panel {
             case .adding:
                 AddAccountForm(model: model) { panel = .none }
             case .stats:
                 StatsPanel(usage: model.usage) { panel = .none }
             case .none:
-                VStack(alignment: .leading, spacing: 2) {
-                    MenuButton(title: tr("Add account with its token…", "Añadir cuenta con su token…"), icon: "plus") {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    MenuButton(title: tr("Add account with its token…", "Añadir cuenta con su token…"), icon: "plus", tint: Theme.brand) {
                         panel = .adding
                     }
-                    MenuButton(title: tr("Capture the CLI's current login", "Capturar la sesión actual del CLI"), icon: "arrow.down.circle") {
+                    MenuButton(title: tr("Capture the CLI's current login", "Capturar la sesión actual del CLI"), icon: "arrow.down",
+                               tint: Theme.Tile.blue) {
                         model.captureCurrent()
                     }
                     if !model.accounts.isEmpty {
-                        MenuButton(title: tr("Statistics", "Estadísticas"), icon: "chart.bar") { panel = .stats }
+                        MenuButton(title: tr("Statistics", "Estadísticas"), icon: "chart.bar.fill", tint: Theme.Tile.indigo) { panel = .stats }
                     }
                 }
-                .padding(.vertical, 4)
+                .padding(.horizontal, Theme.Spacing.s)
+                .padding(.vertical, Theme.Spacing.s)
             }
 
             if clis.isOn {
-                Divider()
+                sectionDivider
                 runningCLIs
             }
 
-            Divider()
+            sectionDivider
             footer
         }
-        .frame(width: 340)
+        .frame(width: Theme.Size.menuWidth)
+        .panelBackground()
+        .tint(Theme.brand)
         .disabled(busy)
         .onAppear { model.refresh() }
     }
 
+    private var sectionDivider: some View {
+        Divider().padding(.horizontal, Theme.Spacing.m)
+    }
+
     private var header: some View {
-        HStack(spacing: 8) {
-            Text("Supabase CLI").font(.headline)
-            Spacer()
-            if let activity = model.activity {
-                ProgressView().controlSize(.small)
-                Text(activity).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            } else {
-                Button { model.checkAgain() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless)
-                    .help(tr("Ask the CLI again which account it is on", "Volver a preguntar al CLI en qué cuenta está"))
+        HStack(alignment: .center, spacing: Theme.Spacing.s + 2) {
+            BrandMark(size: 22)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text("Supabase CLI").font(Theme.Typography.menuTitle)
+                sessionPill
             }
+            Spacer(minLength: Theme.Spacing.s)
+            if let activity = model.activity {
+                Text(activity).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Button { model.checkAgain() } label: {
+                RefreshGlyph(spinning: busy && !reduceMotion)
+                    .frame(width: Theme.Size.iconButton, height: Theme.Size.iconButton)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .hoverHighlight(radius: Theme.Radius.small, enabled: !busy)
+            .help(tr("Ask the CLI again which account it is on", "Volver a preguntar al CLI en qué cuenta está"))
+            .accessibilityLabel(tr("Ask the CLI again which account it is on", "Volver a preguntar al CLI en qué cuenta está"))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.top, Theme.Spacing.m + 2)
+        .padding(.bottom, Theme.Spacing.m)
+    }
+
+    /// The account in use, in a green pill; grey or orange when there is none.
+    /// La cuenta en uso, en una píldora verde; gris o naranja si no hay ninguna.
+    private var sessionPill: some View {
+        let color: Color
+        let icon: String
+        switch model.session {
+        case .account:
+            color = Theme.brandInk
+            icon = "checkmark.circle.fill"
+        case .none:
+            color = .secondary
+            icon = "circle.dashed"
+        case .unregistered, .unverified:
+            color = .orange
+            icon = "exclamationmark.circle.fill"
+        }
+        return StatusPill(text: model.menuBarTitle, icon: icon, color: color)
+            .animation(Theme.motion(Theme.standard, reduce: reduceMotion), value: model.menuBarTitle)
     }
 
     @ViewBuilder
@@ -125,12 +177,13 @@ struct MenuView: View {
         case .none:
             Banner(text: tr("The CLI has no login. Pick an account to start one.",
                             "El CLI no tiene ninguna sesión. Elige una cuenta para iniciarla."),
-                   tint: .secondary)
+                   tint: .secondary, icon: Banner.info)
         case .unregistered:
             Banner(
                 text: tr("The CLI is logged in as an account not registered here. Capture it so it is not lost: until then no agent can switch over it.",
                          "El CLI está en una cuenta que no está registrada aquí. Captúrala para no perderla: hasta entonces ningún agente puede cambiar por encima."),
                 tint: .orange,
+                icon: Banner.warning,
                 actionTitle: tr("Capture", "Capturar")
             ) { model.captureCurrent() }
         case .unverified(let detail):
@@ -138,6 +191,7 @@ struct MenuView: View {
                 text: tr("There is a login, but I could not check whose it is: \(detail)",
                          "Hay una sesión, pero no pude comprobar de quién es: \(detail)"),
                 tint: .orange,
+                icon: Banner.warning,
                 actionTitle: tr("Retry", "Reintentar")
             ) { model.checkAgain() }
         }
@@ -146,9 +200,9 @@ struct MenuView: View {
     /// The other CLIs running on this Mac, apart from the accounts above.
     /// Los otros CLIs que corren en este Mac, aparte de las cuentas de arriba.
     private var runningCLIs: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s - 2) {
             Text(tr("Running CLIs", "CLIs en marcha"))
-                .font(.caption.weight(.semibold))
+                .font(Theme.Typography.sectionLabel)
                 .foregroundStyle(.secondary)
             if clis.summary.running.isEmpty {
                 Text(tr("None right now", "Ninguno ahora mismo"))
@@ -163,12 +217,12 @@ struct MenuView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.vertical, Theme.Spacing.m)
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: Theme.Spacing.xs) {
             Toggle(tr("Open at login", "Abrir al iniciar sesión"), isOn: Binding(
                 get: { model.launchesAtLogin },
                 set: { model.setLaunchAtLogin($0) }
@@ -176,20 +230,53 @@ struct MenuView: View {
             .toggleStyle(.checkbox)
             .font(.callout)
             Spacer()
-            Button {
+            FooterIconButton(icon: "gearshape", help: tr("Settings… (⌘,)", "Ajustes… (⌘,)")) {
                 openWindow(id: SettingsView.windowID)
                 NSApp.activate(ignoringOtherApps: true)
-            } label: {
-                Image(systemName: "gearshape")
             }
-            .buttonStyle(.borderless)
             .keyboardShortcut(",", modifiers: .command)
-            .help(tr("Settings… (⌘,)", "Ajustes… (⌘,)"))
-            Button(tr("Quit", "Salir")) { NSApp.terminate(nil) }
-                .buttonStyle(.borderless)
+            FooterIconButton(icon: "power", help: tr("Quit", "Salir")) { NSApp.terminate(nil) }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.leading, Theme.Spacing.l)
+        .padding(.trailing, Theme.Spacing.s + 2)
+        .padding(.vertical, Theme.Spacing.s)
+    }
+}
+
+/// The refresh arrow, turning while the app works.
+/// La flecha de refrescar, girando mientras la app trabaja.
+private struct RefreshGlyph: View {
+    let spinning: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: !spinning)) { context in
+            let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
+            Image(systemName: "arrow.clockwise")
+                .font(.system(size: 13, weight: .medium))
+                .rotationEffect(.degrees(spinning ? turn * 360 : 0))
+        }
+    }
+}
+
+/// An icon button for the footer, with a rounded hover.
+/// Un botón de icono para el pie, con un hover redondeado.
+private struct FooterIconButton: View {
+    let icon: String
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: Theme.Size.iconButton, height: Theme.Size.iconButton)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .hoverHighlight(radius: Theme.Radius.small)
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
@@ -207,11 +294,15 @@ struct AccountRow: View {
     @ViewState private var renaming = false
     @ViewState private var newName = ""
     @ViewState private var confirmingRemoval = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var summary: String {
         if account.projects.isEmpty { return tr("no projects", "sin proyectos") }
         return account.projects.map(\.displayName).joined(separator: " · ")
     }
+
+    private var motion: Animation? { Theme.motion(Theme.standard, reduce: reduceMotion) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -223,48 +314,93 @@ struct AccountRow: View {
                         save: saveName,
                         cancel: { renaming = false }
                     )
-                    .padding(.leading, 12)
-                    .padding(.trailing, 8)
-                    .padding(.vertical, 6)
+                    .padding(.leading, Theme.Spacing.s)
+                    .padding(.trailing, Theme.Spacing.xs)
+                    .padding(.vertical, Theme.Spacing.s - 2)
                 } else {
                     switchButton
                 }
 
-                Button { setExpanded(!expanded) } label: {
-                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                        .frame(width: 32, height: 32)
+                Button {
+                    withAnimation(motion) { setExpanded(!expanded) }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .animation(motion, value: expanded)
+                        .frame(width: Theme.Size.chevron, height: Theme.Size.chevron)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                .padding(.trailing, Theme.Spacing.xs)
                 .help(tr("Show its projects", "Ver sus proyectos"))
+                .accessibilityLabel(tr("Show its projects", "Ver sus proyectos"))
             }
-            .background(hovering && !renaming ? Color.primary.opacity(0.07) : Color.clear)
-            .onHover { hovering = $0 }
             .contextMenu { contextMenu }
 
-            if expanded { details }
+            if expanded {
+                details
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
         }
+        .background(cardShape.fill(cardFill))
+        .overlay(cardShape.strokeBorder(active ? Theme.brand.opacity(contrast == .increased ? 0.7 : 0.35) : Color.clear,
+                                        lineWidth: active ? 1 : 0))
+        .onHover { inside in
+            withAnimation(Theme.motion(Theme.hover, reduce: reduceMotion)) { hovering = inside }
+        }
+        .onChange(of: active) { nowActive in
+            // A quiet tap on the trackpad when this account takes over.
+            // Un toque discreto en el trackpad cuando esta cuenta pasa a estar en uso.
+            if nowActive { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
+        }
+    }
+
+    private var cardShape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: Theme.Radius.medium - 2, style: .continuous)
+    }
+
+    /// Green-tinted when in use; a soft grey under the pointer; clear otherwise.
+    /// Tintado de verde si está en uso; gris suave bajo el puntero; transparente si no.
+    private var cardFill: Color {
+        let hovered = hovering && !renaming
+        if active { return Theme.brand.opacity(hovered ? 0.16 : (contrast == .increased ? 0.16 : 0.10)) }
+        return hovered || expanded ? Theme.hoverFill(contrast) : .clear
     }
 
     private var switchButton: some View {
         Button {
             if !active { model.activate(account.id) }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: active ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(active ? Color.green : Color.secondary)
+            HStack(spacing: Theme.Spacing.s + 2) {
+                Avatar(name: account.name)
+                    .overlay(alignment: .bottomTrailing) {
+                        if active {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 12, weight: .bold))
+                                .symbolRenderingMode(.palette)
+                                .foregroundStyle(.white, Theme.brand)
+                                .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(1))
+                                .offset(x: 3, y: 3)
+                                .transition(.scale.combined(with: .opacity))
+                        }
+                    }
+                    .bounceSymbol(on: active)
+                    .animation(motion, value: active)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(account.name).fontWeight(active ? .semibold : .regular)
+                    Text(account.name)
+                        .fontWeight(active ? .semibold : .regular)
+                        .lineLimit(1)
                     Text(active ? tr("in use · \(summary)", "en uso · \(summary)") : summary)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(active ? AnyShapeStyle(Theme.brandInk) : AnyShapeStyle(.secondary))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.leading, 12)
-            .padding(.vertical, 6)
+            .padding(.leading, Theme.Spacing.s)
+            .padding(.vertical, Theme.Spacing.s - 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -290,7 +426,7 @@ struct AccountRow: View {
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
             ForEach(account.projects) { project in
                 ProjectRow(model: model, accountID: account.id, project: project)
             }
@@ -300,7 +436,7 @@ struct AccountRow: View {
             }
 
             if confirmingRemoval {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.s - 2) {
                     Text(tr("Remove “\(account.name)”? Its token is deleted from the Keychain. The CLI stays as it is.",
                             "¿Quitar «\(account.name)»? Su token se borra del Llavero. El CLI se queda como está."))
                         .font(.caption)
@@ -311,7 +447,7 @@ struct AccountRow: View {
                     }
                 }
             } else {
-                HStack(spacing: 12) {
+                HStack(spacing: Theme.Spacing.m) {
                     Button(tr("Rename", "Renombrar"), action: startRenaming)
                     Button(tr("Read projects again", "Releer proyectos")) { model.refreshProjects(account.id) }
                     Button(tr("Remove", "Quitar")) { confirmingRemoval = true }
@@ -320,9 +456,9 @@ struct AccountRow: View {
                 .font(.caption)
             }
         }
-        .padding(.leading, 36)
-        .padding(.trailing, 12)
-        .padding(.bottom, 8)
+        .padding(.leading, Theme.Spacing.s + Theme.Size.avatar + Theme.Spacing.s + 2)
+        .padding(.trailing, Theme.Spacing.m)
+        .padding(.bottom, Theme.Spacing.m)
     }
 
     private var usageLine: String? {
@@ -353,6 +489,7 @@ struct ProjectRow: View {
     @ViewState private var renaming = false
     @ViewState private var alias = ""
     @ViewState private var copied = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if renaming {
@@ -366,17 +503,21 @@ struct ProjectRow: View {
                 cancel: { renaming = false }
             )
         } else {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Theme.Spacing.xs) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text(project.displayName)
                         .font(.callout)
-                        .help(project.alias == nil ? "" : tr("In Supabase: \(project.name)", "En Supabase: \(project.name)"))
-                    Text("\(project.ref) · \(project.region)")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
+                        .help(project.alias == nil ? "" : tr("In Supabase: \(project.name)", "En Supabase: \(project.name)"))
+                    HStack(spacing: Theme.Spacing.xs) {
+                        MonoCapsule(text: project.ref)
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Text(project.region)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
                 Button {
@@ -384,20 +525,32 @@ struct ProjectRow: View {
                     renaming = true
                 } label: {
                     Image(systemName: "pencil")
+                        .frame(width: Theme.Size.iconButton - 4, height: Theme.Size.iconButton - 4)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .hoverHighlight(radius: Theme.Radius.small - 2)
                 .help(tr("Give this project a local name", "Dar a este proyecto un nombre local"))
+                .accessibilityLabel(tr("Give this project a local name", "Dar a este proyecto un nombre local"))
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(project.ref, forType: .string)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                    withAnimation(Theme.motion(Theme.standard, reduce: reduceMotion)) { copied = true }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                        withAnimation(Theme.motion(Theme.standard, reduce: reduceMotion)) { copied = false }
+                    }
                 } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .frame(width: 16)
+                    Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                        .foregroundStyle(copied ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(.secondary))
+                        .replaceSymbolTransition()
+                        .frame(width: Theme.Size.iconButton - 4, height: Theme.Size.iconButton - 4)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .hoverHighlight(radius: Theme.Radius.small - 2)
                 .help(copied ? tr("Copied", "Copiado") : tr("Copy the ref", "Copiar el ref"))
+                .accessibilityLabel(copied ? tr("Copied", "Copiado") : tr("Copy the ref", "Copiar el ref"))
             }
         }
     }
@@ -412,13 +565,12 @@ private struct StatsPanel: View {
     private var top: Int { max(usage.accounts.map(\.switches).max() ?? 0, 1) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(tr("Statistics", "Estadísticas")).font(.headline)
+        VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+            HStack(spacing: Theme.Spacing.s) {
+                IconTile(symbol: "chart.bar.fill", color: Theme.Tile.indigo)
+                Text(tr("Statistics", "Estadísticas")).font(Theme.Typography.menuTitle)
                 Spacer()
-                Button(action: close) { Image(systemName: "xmark") }
-                    .buttonStyle(.borderless)
-                    .help(tr("Close", "Cerrar"))
+                CloseButton(action: close)
             }
 
             if usage.totalSwitches + usage.totalRuns == 0 {
@@ -428,23 +580,28 @@ private struct StatsPanel: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(totals).font(.caption).foregroundStyle(.secondary)
+                Text(totals).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 ForEach(usage.accounts) { item in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        HStack(spacing: Theme.Spacing.s) {
+                            Avatar(name: item.account.name, size: 18)
                             Text(item.account.name).font(.callout).lineLimit(1)
-                            Spacer(minLength: 4)
+                            Spacer(minLength: Theme.Spacing.xs)
                             Bar(fraction: Double(item.switches) / Double(top))
                             Text("\(item.switches)")
-                                .font(.callout.monospacedDigit())
-                                .frame(minWidth: 24, alignment: .trailing)
+                                .font(.callout.monospacedDigit().weight(.medium))
+                                .frame(minWidth: Theme.Spacing.xl, alignment: .trailing)
                         }
-                        Text(detail(item)).font(.caption).foregroundStyle(.secondary)
+                        Text(detail(item))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 18 + Theme.Spacing.s)
                     }
                 }
             }
         }
-        .padding(12)
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.vertical, Theme.Spacing.m)
     }
 
     private var totals: String {
@@ -461,14 +618,10 @@ private struct StatsPanel: View {
 
     private struct Bar: View {
         let fraction: Double
-        private let width: CGFloat = 110
+        private let width = Theme.Size.menuBarWidth
 
         var body: some View {
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(Color.accentColor).frame(width: max(width * fraction, fraction > 0 ? 4 : 0))
-            }
-            .frame(width: width, height: 6)
+            GrowingBar(fraction: fraction, width: width)
         }
     }
 }
@@ -485,8 +638,11 @@ struct AddAccountForm: View {
     private static let tokensPage = URL(string: "https://supabase.com/dashboard/account/tokens")!
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(tr("Add account", "Añadir cuenta")).font(.headline)
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            HStack(spacing: Theme.Spacing.s) {
+                IconTile(symbol: "plus", color: Theme.brand)
+                Text(tr("Add account", "Añadir cuenta")).font(Theme.Typography.menuTitle)
+            }
             Text(tr("Create an access token in the Supabase dashboard with that account and paste it here. It is kept only in the Keychain.",
                     "Crea un token de acceso en el panel de Supabase con esa cuenta y pégalo aquí. Se guarda solo en el Llavero."))
                 .font(.caption)
@@ -518,8 +674,10 @@ struct AddAccountForm: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(token.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding(.top, Theme.Spacing.xs)
         }
-        .padding(12)
+        .padding(.horizontal, Theme.Spacing.l)
+        .padding(.vertical, Theme.Spacing.m)
     }
 
     private func submit() {
@@ -556,7 +714,7 @@ struct InlineNameField: View {
     @ViewFocus private var focused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Theme.Spacing.s - 2) {
             TextField(placeholder, text: $text)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
@@ -567,6 +725,7 @@ struct InlineNameField: View {
             Button(action: cancel) { Image(systemName: "xmark") }
                 .buttonStyle(.borderless)
                 .help(tr("Cancel", "Cancelar"))
+                .accessibilityLabel(tr("Cancel", "Cancelar"))
         }
         .onAppear {
             // The panel has to be key before the field can take the focus.
@@ -580,42 +739,98 @@ struct InlineNameField: View {
 private struct MenuButton: View {
     let title: String
     let icon: String
+    var tint: Color = Theme.brand
     let action: () -> Void
-
-    @ViewState private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).frame(width: 16)
+            HStack(spacing: Theme.Spacing.s + 2) {
+                IconTile(symbol: icon, color: tint)
                 Text(title)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .padding(.horizontal, Theme.Spacing.s)
+            .padding(.vertical, Theme.Spacing.xs + 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(hovering ? Color.primary.opacity(0.07) : Color.clear)
-        .onHover { hovering = $0 }
+        .hoverHighlight(radius: Theme.Radius.small)
+    }
+}
+
+/// A small round close button. / Un botón pequeño y redondo para cerrar.
+private struct CloseButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 10, weight: .bold))
+                .frame(width: 20, height: 20)
+                .background(Circle().fill(Color.primary.opacity(0.08)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help(tr("Close", "Cerrar"))
+        .accessibilityLabel(tr("Close", "Cerrar"))
+    }
+}
+
+/// A capsule bar in the brand gradient that grows in when it appears.
+/// Una barra en cápsula con el degradado de la marca que crece al aparecer.
+struct GrowingBar: View {
+    let fraction: Double
+    var width: CGFloat = Theme.Size.barWidth
+
+    @ViewState private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var filled: CGFloat {
+        let fraction = shown || reduceMotion ? fraction : 0
+        return max(width * fraction, fraction > 0 ? Theme.Size.barHeight : 0)
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(Color.primary.opacity(0.08))
+            Capsule().fill(Theme.barGradient).frame(width: filled)
+        }
+        .frame(width: width, height: Theme.Size.barHeight)
+        .onAppear {
+            withAnimation(Theme.motion(.spring(response: 0.6, dampingFraction: 0.8).delay(0.05), reduce: reduceMotion)) { shown = true }
+        }
+        .accessibilityHidden(true)
     }
 }
 
 private struct Banner: View {
+    static let warning = "exclamationmark.triangle.fill"
+    static let info = "info.circle.fill"
+
     let text: String
     let tint: Color
+    let icon: String
     var actionTitle: String?
     var action: (() -> Void)?
 
-    init(text: String, tint: Color, actionTitle: String? = nil, action: (() -> Void)? = nil) {
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    init(text: String, tint: Color, icon: String, actionTitle: String? = nil, action: (() -> Void)? = nil) {
         self.text = text
         self.tint = tint
+        self.icon = icon
         self.actionTitle = actionTitle
         self.action = action
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 8) {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.banner, style: .continuous)
+        HStack(alignment: .top, spacing: Theme.Spacing.s) {
+            Image(systemName: icon)
+                .foregroundStyle(tint)
+                .font(.callout)
+                .accessibilityHidden(true)
             Text(text)
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
@@ -625,15 +840,36 @@ private struct Banner: View {
                 if let actionTitle {
                     Button(actionTitle, action: action).controlSize(.small)
                 } else {
-                    Button(action: action) { Image(systemName: "xmark") }
-                        .buttonStyle(.borderless)
-                        .help(tr("Close", "Cerrar"))
+                    Button(action: action) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .frame(width: 16, height: 16)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+                    .help(tr("Close", "Cerrar"))
+                    .accessibilityLabel(tr("Close", "Cerrar"))
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, Theme.Spacing.m - 2)
+        .padding(.vertical, Theme.Spacing.s + 1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tint.opacity(0.14))
+        .background(shape.fill(tint.opacity(contrast == .increased ? 0.2 : 0.12)))
+        .overlay(shape.strokeBorder(tint.opacity(contrast == .increased ? 0.6 : 0.3), lineWidth: Theme.Size.hairline))
     }
 }
+
+#if DEBUG
+struct MenuView_Previews: PreviewProvider {
+    static var previews: some View {
+        MenuView(model: PreviewData.model)
+            .preferredColorScheme(.light)
+            .previewDisplayName("Menu · Light")
+        MenuView(model: PreviewData.model)
+            .preferredColorScheme(.dark)
+            .previewDisplayName("Menu · Dark")
+    }
+}
+#endif
