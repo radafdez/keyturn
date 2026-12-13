@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import SwiftUI
 import SwitchCore
 
@@ -33,13 +34,25 @@ struct SettingsView: View {
 
         var icon: String {
             switch self {
-            case .general: return "gearshape"
-            case .accounts: return "person.2"
+            case .general: return "gearshape.fill"
+            case .accounts: return "person.2.fill"
             case .agents: return "sparkles"
-            case .clis: return "terminal"
+            case .clis: return "terminal.fill"
             case .activity: return "clock.arrow.circlepath"
-            case .statistics: return "chart.bar"
-            case .about: return "info.circle"
+            case .statistics: return "chart.bar.fill"
+            case .about: return "info.circle.fill"
+            }
+        }
+
+        /// The tile colour, as in System Settings. / El color del cuadradito, como en Ajustes del Sistema.
+        var color: Color {
+            switch self {
+            case .general: return Theme.Tile.gray
+            case .accounts, .agents: return Theme.brand
+            case .clis: return Theme.Tile.charcoal
+            case .activity: return Theme.Tile.blue
+            case .statistics: return Theme.Tile.orange
+            case .about: return Theme.Tile.indigo
             }
         }
     }
@@ -48,10 +61,15 @@ struct SettingsView: View {
         NavigationSplitView {
             List(Pane.allCases, selection: $pane) { pane in
                 NavigationLink(value: pane) {
-                    Label(pane.title, systemImage: pane.icon)
+                    Label {
+                        Text(pane.title)
+                    } icon: {
+                        IconTile(symbol: pane.icon, color: pane.color, size: Theme.Size.sidebarTile)
+                    }
                 }
+                .padding(.vertical, Theme.Spacing.xxs)
             }
-            .navigationSplitViewColumnWidth(min: 170, ideal: 180, max: 220)
+            .navigationSplitViewColumnWidth(min: 180, ideal: 190, max: 230)
         } detail: {
             Group {
                 switch pane ?? .general {
@@ -68,7 +86,38 @@ struct SettingsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .frame(minWidth: 680, minHeight: 480)
+        .tint(Theme.brand)
         .onAppear { model.refresh() }
+    }
+}
+
+/// The top of each pane: its tile, big, and its title.
+/// La parte de arriba de cada panel: su cuadradito, en grande, y su título.
+struct PaneHeader: View {
+    let pane: SettingsView.Pane
+    var detail: String?
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Theme.Spacing.m) {
+            IconTile(symbol: pane.icon, color: pane.color, size: Theme.Size.headerTile)
+                .shadow(color: pane.color.opacity(0.3), radius: 4, y: 2)
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                Text(pane.title)
+                    .font(Theme.Typography.paneTitle)
+                    .foregroundStyle(.primary)
+                if let detail {
+                    Text(detail)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .textCase(nil)
+        .padding(.bottom, Theme.Spacing.xs)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -80,6 +129,11 @@ private struct GeneralPane: View {
 
     var body: some View {
         Form {
+            Section {
+            } header: {
+                PaneHeader(pane: .general)
+            }
+
             Section {
                 Picker(tr("Language", "Idioma"), selection: Binding(
                     get: { model.language },
@@ -141,22 +195,32 @@ private struct AccountsPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                PaneHeader(pane: .accounts)
+                    .padding(.horizontal, Theme.Spacing.m - 2)
+
                 if let problem = model.problem {
-                    Text(problem)
-                        .font(.callout)
-                        .foregroundStyle(.red)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Label {
+                        Text(problem)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                    }
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .padding(Theme.Spacing.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: Theme.Radius.banner, style: .continuous).fill(Color.red.opacity(0.1)))
                 }
 
                 Card {
                     if model.accounts.isEmpty {
                         Text(tr("No accounts yet.", "Aún no hay cuentas."))
                             .foregroundStyle(.secondary)
-                            .padding(12)
+                            .padding(Theme.Spacing.l)
                     } else {
-                        VStack(spacing: 0) {
+                        VStack(spacing: Theme.Spacing.xxs) {
                             ForEach(model.accounts) { account in
                                 AccountRow(
                                     model: model,
@@ -166,17 +230,16 @@ private struct AccountsPane: View {
                                     expanded: expanded == account.id,
                                     setExpanded: { expanded = $0 ? account.id : (expanded == account.id ? nil : expanded) }
                                 )
-                                if account.id != model.accounts.last?.id { Divider() }
                             }
                         }
-                        .padding(.vertical, 4)
+                        .padding(Theme.Spacing.s - 2)
                     }
                 }
 
                 if adding {
                     Card { AddAccountForm(model: model) { adding = false } }
                 } else {
-                    HStack {
+                    HStack(spacing: Theme.Spacing.s) {
                         Button(tr("Add account with its token…", "Añadir cuenta con su token…")) { adding = true }
                         Button(tr("Capture the CLI's current login", "Capturar la sesión actual del CLI")) { model.captureCurrent() }
                         Spacer()
@@ -187,9 +250,10 @@ private struct AccountsPane: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(Theme.Spacing.pane)
             .disabled(model.activity != nil)
         }
+        .groupedPaneBackground()
     }
 }
 
@@ -203,6 +267,11 @@ private struct AgentsPane: View {
 
     var body: some View {
         Form {
+            Section {
+            } header: {
+                PaneHeader(pane: .agents)
+            }
+
             if recheck >= 0, Quarantine.blocksCommandLine(bundle: Bundle.main.bundleURL) {
                 Section {
                     Label(tr("macOS is blocking keyturn", "macOS está bloqueando keyturn"), systemImage: "exclamationmark.triangle.fill")
@@ -267,10 +336,11 @@ private struct AgentRow: View {
     private var status: AppModel.AgentStatus { model.agents[client.id] ?? .checking }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(client.title)
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            HStack(spacing: Theme.Spacing.m - 2) {
+                Avatar(name: client.title)
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    Text(client.title).fontWeight(.medium)
                     statusLine
                 }
                 Spacer()
@@ -289,29 +359,24 @@ private struct AgentRow: View {
                 CopyField(text: client.commandLine(keyturn: model.keyturnPath))
             }
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.Spacing.xs)
     }
 
     @ViewBuilder
     private var statusLine: some View {
         switch status {
         case .checking:
-            Text(tr("Looking…", "Buscando…")).font(.caption).foregroundStyle(.secondary)
+            StatusPill(text: tr("Looking…", "Buscando…"), icon: "magnifyingglass", color: .secondary)
         case .missing:
-            Text(tr("Not found on this Mac", "No está en este Mac")).font(.caption).foregroundStyle(.secondary)
+            StatusPill(text: tr("Not found on this Mac", "No está en este Mac"), icon: "minus.circle", color: .secondary)
         case .disconnected:
-            Text(tr("Installed, not connected", "Instalado, sin conectar")).font(.caption).foregroundStyle(.secondary)
+            StatusPill(text: tr("Installed, not connected", "Instalado, sin conectar"), icon: "circle.dashed", color: Theme.Tile.blue)
         case .connected:
-            HStack(spacing: 4) {
-                Image(systemName: "checkmark.circle.fill")
-                Text(tr("Connected", "Conectado"))
-            }
-            .font(.caption)
-            .foregroundStyle(.green)
+            StatusPill(text: tr("Connected", "Conectado"), icon: "checkmark.circle.fill", color: Theme.brandInk)
         case .working:
-            Text(tr("Working…", "Trabajando…")).font(.caption).foregroundStyle(.secondary)
+            StatusPill(text: tr("Working…", "Trabajando…"), icon: "ellipsis.circle", color: .secondary)
         case .failed:
-            Text(tr("It did not work", "No funcionó")).font(.caption).foregroundStyle(.red)
+            StatusPill(text: tr("It did not work", "No funcionó"), icon: "xmark.octagon.fill", color: .red)
         }
     }
 
@@ -336,32 +401,104 @@ private struct AgentRow: View {
 private struct ActivityPane: View {
     @ObservedObject var model: AppModel
 
+    /// The events of one day, newest first. / Los eventos de un día, del más nuevo al más viejo.
+    private struct Day: Identifiable {
+        let start: Date
+        var events: [(offset: Int, element: UsageEvent)]
+        var id: Date { start }
+    }
+
+    private var days: [Day] {
+        var days: [Day] = []
+        for item in model.usage.recent.enumerated() {
+            let start = Calendar.current.startOfDay(for: item.element.date)
+            if days.last?.start == start {
+                days[days.count - 1].events.append(item)
+            } else {
+                days.append(Day(start: start, events: [item]))
+            }
+        }
+        return days
+    }
+
     var body: some View {
         if model.usage.recent.isEmpty {
-            VStack(spacing: 8) {
+            VStack(spacing: Theme.Spacing.l) {
+                PaneHeader(pane: .activity)
+                Spacer()
                 Image(systemName: "clock").font(.largeTitle).foregroundStyle(.tertiary)
                 Text(tr("Nothing yet. Every switch shows up here, with who asked for it.",
                         "Aún nada. Cada cambio aparece aquí, con quién lo pidió."))
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                Spacer()
             }
-            .padding(40)
+            .padding(Theme.Spacing.pane)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .groupedPaneBackground()
         } else {
-            List(Array(model.usage.recent.enumerated()), id: \.offset) { _, event in
-                HStack(spacing: 10) {
-                    Image(systemName: icon(event))
-                        .foregroundStyle(event.source == .agent ? Color.accentColor : Color.secondary)
-                        .frame(width: 20)
-                    markdown(sentence(event))
-                    Spacer()
-                    Text(relativeTime(event.date))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .help(event.date.formatted(.dateTime.locale(AppLanguage.current.locale)))
+            ScrollView {
+                VStack(alignment: .leading, spacing: Theme.Spacing.l) {
+                    PaneHeader(pane: .activity)
+                        .padding(.horizontal, Theme.Spacing.m - 2)
+                    ForEach(days) { day in
+                        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                            Text(day.start.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(AppLanguage.current.locale)))
+                                .font(Theme.Typography.sectionLabel)
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, Theme.Spacing.m - 2)
+                            VStack(spacing: 0) {
+                                ForEach(day.events, id: \.offset) { item in
+                                    row(item.element,
+                                        first: item.offset == day.events.first?.offset,
+                                        last: item.offset == day.events.last?.offset)
+                                }
+                            }
+                            .padding(.horizontal, Theme.Spacing.m)
+                            .card()
+                        }
+                    }
                 }
-                .padding(.vertical, 2)
+                .padding(Theme.Spacing.pane)
             }
+            .groupedPaneBackground()
+        }
+    }
+
+    /// One event on the timeline: a tinted circle by who asked, joined to its neighbours.
+    /// Un evento en la línea de tiempo: un círculo tintado según quién lo pidió, unido a sus vecinos.
+    private func row(_ event: UsageEvent, first: Bool, last: Bool) -> some View {
+        HStack(spacing: Theme.Spacing.m) {
+            ZStack {
+                VStack(spacing: 0) {
+                    Rectangle().fill(first ? Color.clear : Color.primary.opacity(0.12)).frame(width: 1.5)
+                    Rectangle().fill(last ? Color.clear : Color.primary.opacity(0.12)).frame(width: 1.5)
+                }
+                Image(systemName: icon(event))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(tint(event))
+                    .frame(width: Theme.Size.timelineDot, height: Theme.Size.timelineDot)
+                    .background(Circle().fill(tint(event).opacity(0.15)))
+                    .background(Circle().fill(Color(nsColor: .windowBackgroundColor)))
+            }
+            .frame(width: Theme.Size.timelineDot)
+            .accessibilityHidden(true)
+            markdown(sentence(event))
+                .padding(.vertical, Theme.Spacing.s + 2)
+            Spacer()
+            Text(relativeTime(event.date))
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .help(event.date.formatted(.dateTime.locale(AppLanguage.current.locale)))
+        }
+    }
+
+    private func tint(_ event: UsageEvent) -> Color {
+        switch event.source {
+        case .agent: return Theme.brandInk
+        case .terminal: return Theme.Tile.indigo
+        case .menu: return Theme.Tile.blue
+        case nil: return .secondary
         }
     }
 
@@ -401,12 +538,21 @@ private struct StatisticsPane: View {
 
     var body: some View {
         Form {
+            Section {
+            } header: {
+                PaneHeader(pane: .statistics)
+            }
+
             if usage.totalSwitches + usage.totalRuns == 0 {
                 Text(tr("Nothing counted yet.", "Aún no hay nada contado.")).foregroundStyle(.secondary)
             } else {
                 Section {
-                    LabeledContent(tr("Switches", "Cambios"), value: "\(usage.totalSwitches)")
-                    LabeledContent(tr("keyturn run commands", "Órdenes keyturn run"), value: "\(usage.totalRuns)")
+                    LabeledContent(tr("Switches", "Cambios")) {
+                        Text("\(usage.totalSwitches)").monospacedDigit()
+                    }
+                    LabeledContent(tr("keyturn run commands", "Órdenes keyturn run")) {
+                        Text("\(usage.totalRuns)").monospacedDigit()
+                    }
                     if let since = usage.since {
                         LabeledContent(tr("Counted since", "Contado desde"),
                                        value: since.formatted(.dateTime.year().month().day().locale(AppLanguage.current.locale)))
@@ -414,12 +560,11 @@ private struct StatisticsPane: View {
                 }
 
                 Section(tr("By account", "Por cuenta")) {
-                    let top = max(usage.accounts.map(\.switches).max() ?? 0, 1)
-                    ForEach(usage.accounts) { item in
-                        CountRow(title: item.account.name, count: item.switches, top: top,
-                                 detail: tr("\(item.switchesThisWeek) this week", "\(item.switchesThisWeek) esta semana")
-                                    + " · " + runsCount(item.runs))
-                    }
+                    CountChart(category: tr("By account", "Por cuenta"), rows: usage.accounts.map { item in
+                        CountChart.Row(id: item.id.uuidString, title: item.account.name, count: item.switches,
+                                       detail: tr("\(item.switchesThisWeek) this week", "\(item.switchesThisWeek) esta semana")
+                                           + " · " + runsCount(item.runs))
+                    })
                 }
 
                 Section(tr("Who switched", "Quién cambió")) {
@@ -429,14 +574,15 @@ private struct StatisticsPane: View {
                         (tr("AI agents", "Agentes de IA"), usage.switchesBySource[.agent] ?? 0),
                         (tr("Before 1.2 (not recorded)", "Antes de la 1.2 (sin registrar)"), usage.switchesBySource[nil] ?? 0),
                     ].filter { $0.1 > 0 }
-                    let top = max(sources.map(\.1).max() ?? 0, 1)
-                    ForEach(sources, id: \.0) { CountRow(title: $0.0, count: $0.1, top: top) }
+                    CountChart(category: tr("Who switched", "Quién cambió"),
+                               rows: sources.map { CountChart.Row(id: $0.0, title: $0.0, count: $0.1) })
                 }
 
                 if !usage.agentClients.isEmpty {
                     Section(tr("By agent", "Por agente")) {
-                        let top = max(usage.agentClients.map(\.switches).max() ?? 0, 1)
-                        ForEach(usage.agentClients) { CountRow(title: clientTitle($0.client), count: $0.switches, top: top) }
+                        CountChart(category: tr("By agent", "Por agente"), rows: usage.agentClients.map {
+                            CountChart.Row(id: $0.client, title: clientTitle($0.client), count: $0.switches)
+                        })
                     }
                 }
             }
@@ -445,25 +591,67 @@ private struct StatisticsPane: View {
     }
 }
 
-private struct CountRow: View {
-    let title: String
-    let count: Int
-    let top: Int
-    var detail: String?
+/// Horizontal bars in the brand green, with the value at the end of each bar
+/// and the name (and its detail) on the left. Swift Charts, macOS 13+.
+/// Barras horizontales en el verde de la marca, con el valor al final de cada
+/// barra y el nombre (y su detalle) a la izquierda. Swift Charts, macOS 13+.
+private struct CountChart: View {
+    struct Row: Identifiable {
+        let id: String
+        let title: String
+        let count: Int
+        var detail: String?
+    }
+
+    let category: String
+    let rows: [Row]
+
+    @ViewState private var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Each bar sits low in its band, under its name. / Cada barra va abajo en su franja, bajo su nombre.
+    private var rowHeight: CGFloat { rows.contains { $0.detail != nil } ? 46 : 36 }
+    private var top: Int { max(rows.map(\.count).max() ?? 0, 1) }
 
     var body: some View {
-        HStack(spacing: 10) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title).lineLimit(1)
-                if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+        Chart(rows) { row in
+            BarMark(
+                x: .value(tr("Switches", "Cambios"), shown || reduceMotion ? row.count : 0),
+                y: .value(category, row.id),
+                height: .fixed(Theme.Size.barHeight + 6)
+            )
+            .foregroundStyle(Theme.barGradient)
+            .clipShape(Capsule())
+            .annotation(position: .top, alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.s) {
+                    Text(row.title)
+                        .font(.callout)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if let detail = row.detail {
+                        Text(detail)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                .fixedSize()
             }
-            Spacer(minLength: 8)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(Color.accentColor).frame(width: max(160 * Double(count) / Double(top), count > 0 ? 4 : 0))
+            .annotation(position: .trailing, alignment: .leading, spacing: Theme.Spacing.s - 2) {
+                Text("\(row.count)")
+                    .font(.callout.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.primary)
             }
-            .frame(width: 160, height: 6)
-            Text("\(count)").monospacedDigit().frame(minWidth: 28, alignment: .trailing)
+            .accessibilityLabel(row.title)
+            .accessibilityValue("\(row.count)")
+        }
+        .chartXScale(domain: 0...Double(top) * 1.15)
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .frame(height: CGFloat(rows.count) * rowHeight)
+        .padding(.top, Theme.Spacing.m)
+        .onAppear {
+            withAnimation(Theme.motion(.spring(response: 0.6, dampingFraction: 0.85).delay(0.05), reduce: reduceMotion)) { shown = true }
         }
     }
 }
@@ -492,14 +680,20 @@ private struct AboutPane: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 18) {
-                VStack(spacing: 6) {
+            VStack(spacing: Theme.Spacing.l + 2) {
+                VStack(spacing: Theme.Spacing.s - 2) {
                     Image(nsImage: NSApp.applicationIconImage)
                         .resizable()
-                        .frame(width: 96, height: 96)
-                    Text("Keyturn").font(.title2.bold())
+                        .frame(width: Theme.Size.aboutIcon, height: Theme.Size.aboutIcon)
+                        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+                        .accessibilityHidden(true)
+                    Text("Keyturn").font(.system(.largeTitle, design: .rounded).bold())
                     Text(tr("Version \(switchVersion) (\(build))", "Versión \(switchVersion) (\(build))"))
+                        .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .padding(.horizontal, Theme.Spacing.s + 2)
+                        .padding(.vertical, Theme.Spacing.xxs)
+                        .background(Capsule().fill(Color.primary.opacity(0.07)))
                     if let builtOn {
                         Text(tr("Built \(builtOn)", "Compilada el \(builtOn)"))
                             .font(.caption)
@@ -508,7 +702,8 @@ private struct AboutPane: View {
                     Text(tr("One click to put the Supabase CLI on the right account. For you, your terminal and your AI agents.",
                             "Un clic para poner el CLI de Supabase en la cuenta correcta. Para ti, tu terminal y tus agentes de IA."))
                         .multilineTextAlignment(.center)
-                        .padding(.top, 4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Theme.Spacing.xs)
                 }
 
                 GroupBox {
@@ -532,13 +727,13 @@ private struct AboutPane: View {
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(4)
                 } label: {
                     Text(tr("Updates", "Actualizaciones")).font(.headline)
                 }
+                .groupBoxStyle(AboutBoxStyle())
 
                 GroupBox {
-                    HStack(spacing: 18) {
+                    HStack(spacing: Theme.Spacing.l + 2) {
                         LinkButton(title: "GitHub", icon: "chevron.left.forwardslash.chevron.right", url: Self.repository)
                         LinkButton(title: tr("Report a problem", "Avisar de un fallo"), icon: "exclamationmark.bubble",
                                    url: Self.repository.appendingPathComponent("issues/new/choose"))
@@ -548,18 +743,52 @@ private struct AboutPane: View {
                                    url: Self.repository.appendingPathComponent("blob/main/LICENSE"))
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(4)
                 } label: {
                     Text(tr("Links", "Enlaces")).font(.headline)
                 }
+                .groupBoxStyle(AboutBoxStyle())
 
                 Text(copyright)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .padding(24)
+            .padding(Theme.Spacing.xl)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
+        }
+        .background(alignment: .top) { AboutBackdrop() }
+    }
+}
+
+/// A soft wash of the brand colours behind the About pane.
+/// Un velo suave con los colores de la marca detrás del panel Acerca de.
+private struct AboutBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            LinearGradient(colors: [Theme.tileTop.opacity(scheme == .dark ? 0.9 : 0.10), .clear],
+                           startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Theme.brand.opacity(scheme == .dark ? 0.22 : 0.16), .clear],
+                           center: .top, startRadius: 0, endRadius: 340)
+        }
+        .frame(height: 380)
+        .frame(maxWidth: .infinity)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The cards of the About pane: a label above a soft card.
+/// Las tarjetas del panel Acerca de: una etiqueta encima de una tarjeta suave.
+private struct AboutBoxStyle: GroupBoxStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            configuration.label
+                .padding(.leading, Theme.Spacing.xs)
+            configuration.content
+                .padding(Theme.Spacing.m)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
         }
     }
 }
@@ -587,35 +816,64 @@ func markdown(_ text: String) -> Text {
     return Text((try? AttributedString(markdown: text, options: options)) ?? AttributedString(text))
 }
 
-/// Monospaced text with a copy button: commands and configuration to paste.
-/// Texto monoespaciado con botón de copiar: órdenes y configuración para pegar.
+/// A code block: commands and configuration to paste, monospaced on a dark
+/// background in both appearances. Long lines scroll instead of being cut.
+/// Un bloque de código: órdenes y configuración para pegar, en monoespaciada
+/// sobre fondo oscuro en los dos modos. Las líneas largas se desplazan en
+/// lugar de cortarse.
 struct CopyField: View {
     let text: String
     var lines = 1
 
     @ViewState private var copied = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(alignment: lines > 1 ? .top : .center, spacing: 8) {
-            Text(text)
-                .font(.system(.caption, design: .monospaced))
-                .textSelection(.enabled)
-                .lineLimit(lines > 1 ? nil : 1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous)
+        HStack(alignment: lines > 1 ? .top : .center, spacing: Theme.Spacing.xs) {
+            ScrollView(.horizontal) {
+                Text(text)
+                    .font(Theme.Typography.code)
+                    .foregroundStyle(Theme.silver)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .padding(.vertical, Theme.Spacing.s + 2)
+                    .padding(.leading, Theme.Spacing.m)
+                    .padding(.trailing, Theme.Spacing.xs)
+            }
+            // A fade at the end hints that long lines scroll.
+            // Un fundido al final indica que las líneas largas se desplazan.
+            .overlay(alignment: .trailing) {
+                LinearGradient(colors: [Theme.codeBackground.opacity(0), Theme.codeBackground],
+                               startPoint: .leading, endPoint: .trailing)
+                    .frame(width: Theme.Spacing.l)
+                    .allowsHitTesting(false)
+            }
             Button {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
-                copied = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                withAnimation(Theme.motion(Theme.standard, reduce: reduceMotion)) { copied = true }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    withAnimation(Theme.motion(Theme.standard, reduce: reduceMotion)) { copied = false }
+                }
             } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 16)
+                Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .foregroundStyle(copied ? AnyShapeStyle(Theme.brand) : AnyShapeStyle(Theme.silver.opacity(0.75)))
+                    .replaceSymbolTransition()
+                    .frame(width: Theme.Size.iconButton, height: Theme.Size.iconButton)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
+            .hoverHighlight(radius: Theme.Radius.small - 2)
+            .padding(.trailing, Theme.Spacing.xs)
+            .padding(.top, lines > 1 ? Theme.Spacing.xs : 0)
             .help(copied ? tr("Copied", "Copiado") : tr("Copy", "Copiar"))
+            .accessibilityLabel(copied ? tr("Copied", "Copiado") : tr("Copy", "Copiar"))
         }
-        .padding(8)
-        .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+        .background(shape.fill(Theme.codeBackground))
+        .overlay(shape.strokeBorder(Color.white.opacity(contrast == .increased ? 0.3 : 0.08), lineWidth: Theme.Size.hairline))
+        .environment(\.colorScheme, .dark)
     }
 }
 
@@ -625,7 +883,23 @@ private struct Card<Content: View>: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 10).fill(Color.primary.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.08)))
+            .card()
     }
 }
+
+#if DEBUG
+struct SettingsView_Previews: PreviewProvider {
+    static var previews: some View {
+        ForEach(SettingsView.Pane.allCases) { pane in
+            SettingsView(model: PreviewData.model, pane: pane)
+                .frame(width: 760, height: 540)
+                .preferredColorScheme(.light)
+                .previewDisplayName("\(pane.rawValue) · Light")
+            SettingsView(model: PreviewData.model, pane: pane)
+                .frame(width: 760, height: 540)
+                .preferredColorScheme(.dark)
+                .previewDisplayName("\(pane.rawValue) · Dark")
+        }
+    }
+}
+#endif

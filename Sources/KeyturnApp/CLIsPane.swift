@@ -37,6 +37,11 @@ struct CLIsPane: View {
     var body: some View {
         Form {
             Section {
+            } header: {
+                PaneHeader(pane: .clis)
+            }
+
+            Section {
                 Toggle(isOn: Binding(get: { watch.isOn }, set: { watch.setOn($0) })) {
                     Text(tr("Watch the CLIs running on this Mac", "Vigilar los CLIs que corren en este Mac"))
                     Text(tr("Every \(Int(CLIWatch.interval)) seconds Keyturn looks at the names of the programs running. It only keeps which tool ran, in which app and for how long — never its arguments or its output, and nothing leaves this Mac.",
@@ -92,7 +97,13 @@ struct CLIsPane: View {
                 if !finished.isEmpty {
                     Section(tr("Latest sessions", "Últimas sesiones")) {
                         ForEach(finished) { session in
-                            HStack(spacing: 10) {
+                            HStack(spacing: Theme.Spacing.s + 2) {
+                                Image(systemName: "terminal.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: Theme.Size.timelineDot - 4, height: Theme.Size.timelineDot - 4)
+                                    .background(Circle().fill(Color.primary.opacity(0.07)))
+                                    .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(summary.title(of: session.tool))
                                     if let place = place(host: session.host, via: session.via.map(summary.title(of:))) {
@@ -100,7 +111,7 @@ struct CLIsPane: View {
                                     }
                                 }
                                 Spacer()
-                                Text(durationText(session.duration(now: summary.now))).monospacedDigit()
+                                MonoCapsule(text: durationText(session.duration(now: summary.now)), font: Theme.Typography.code)
                                 Text(relativeTime(session.end(at: summary.now), now: summary.now))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -134,6 +145,7 @@ struct CLIsPane: View {
             }
         }
         .formStyle(.grouped)
+        .tint(Theme.brand)
         .onAppear {
             extra = watch.extraCommands.joined(separator: ", ")
             DispatchQueue.main.async { editing = false }
@@ -156,10 +168,11 @@ struct RunningCLIRow: View {
     var compact = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            Circle().fill(Color.green).frame(width: 7, height: 7)
+        HStack(spacing: Theme.Spacing.s + 2) {
+            PulsingDot()
+                .frame(width: Theme.Spacing.m)
             VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
+                HStack(spacing: Theme.Spacing.xs) {
                     Text(cli.title).lineLimit(1)
                         .help(tr("Running since \(cli.since.formatted(.dateTime.hour().minute().locale(AppLanguage.current.locale)))",
                                  "En marcha desde las \(cli.since.formatted(.dateTime.hour().minute().locale(AppLanguage.current.locale)))"))
@@ -171,10 +184,9 @@ struct RunningCLIRow: View {
                     Text(place).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
-            Spacer(minLength: 8)
-            Text(durationText(watch.now.timeIntervalSince(cli.since)))
-                .monospacedDigit()
-                .font(compact ? .caption : .body)
+            Spacer(minLength: Theme.Spacing.s)
+            MonoCapsule(text: durationText(watch.now.timeIntervalSince(cli.since)),
+                        font: compact ? Theme.Typography.ref : Theme.Typography.code)
                 .foregroundStyle(compact ? .secondary : .primary)
         }
     }
@@ -187,18 +199,16 @@ private struct DurationRow: View {
     var detail: String?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Theme.Spacing.s + 2) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).lineLimit(1)
                 if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
-            Spacer(minLength: 8)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.1))
-                Capsule().fill(Color.accentColor).frame(width: max(160 * seconds / top, seconds > 0 ? 4 : 0))
-            }
-            .frame(width: 160, height: 6)
-            Text(durationText(seconds)).monospacedDigit().frame(minWidth: 80, alignment: .trailing)
+            Spacer(minLength: Theme.Spacing.s)
+            GrowingBar(fraction: seconds / top)
+            Text(durationText(seconds))
+                .font(.body.monospacedDigit())
+                .frame(minWidth: 80, alignment: .trailing)
         }
     }
 }
@@ -224,3 +234,21 @@ private extension CLITotal {
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }
+
+#if DEBUG
+struct CLIsPane_Previews: PreviewProvider {
+    static var previews: some View {
+        // The demo needs to be on before the watcher starts.
+        // La demo tiene que estar encendida antes de que arranque el vigilante.
+        let _ = PreviewData.model
+        CLIsPane()
+            .frame(width: 580, height: 540)
+            .preferredColorScheme(.light)
+            .previewDisplayName("Running CLIs · Light")
+        CLIsPane()
+            .frame(width: 580, height: 540)
+            .preferredColorScheme(.dark)
+            .previewDisplayName("Running CLIs · Dark")
+    }
+}
+#endif
