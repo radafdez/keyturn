@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-13
+
 ### Changed
 - A refreshed look for the menu and Settings, in the brand colours: accounts
   as cards with avatars, the account in use in green, Settings panes with
